@@ -25,10 +25,6 @@ const KEENABLE_BOT =
 const KEENABLE_ACCEPT =
   "text/html,application/xhtml+xml,application/xml;q=0.9,application/json;q=0.8,text/markdown;q=0.7,text/plain;q=0.6,text/csv;q=0.6,*/*;q=0.5";
 const GOOGLE_AGENT = "Mozilla/5.0 (compatible; Google-Agent; +http://www.google.com/bot.html)";
-const OPENCLAW_SCRIPT = "OpenClaw-KB-Enrichment/1.0";
-const OAI_OPERATOR =
-  "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36; compatible; OAI-Operator/1.0";
-
 const CLAUDE_DESKTOP =
   "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Claude/6.28899.6 Chrome/156.0.8078.100 Safari/537.36";
 const CLAUDE_DESKTOP_ELECTRON =
@@ -121,10 +117,24 @@ describe("real requests, default rule", () => {
       agent: "DuckAssistBot",
     },
     {
-      client: "a script built on OpenClaw",
-      headers: { "User-Agent": OPENCLAW_SCRIPT, Accept: "*/*" },
+      client: "Google-Agent, a browser agent",
+      headers: { "User-Agent": GOOGLE_AGENT, Accept: WEBKIT_ACCEPT },
+      format: "html",
+      reason: "browser-agent",
+      agent: "Google-Agent",
+    },
+    {
+      client: "Google-Agent asking for Markdown",
+      headers: { "User-Agent": GOOGLE_AGENT, Accept: "text/markdown, text/html;q=0.9, */*;q=0.8" },
       format: "markdown",
-      reason: "agent",
+      reason: "accept",
+      agent: "Google-Agent",
+    },
+    {
+      client: "a script named after OpenClaw, which is listed as a browser agent",
+      headers: { "User-Agent": "OpenClaw-KB-Enrichment/1.0", Accept: "*/*" },
+      format: "html",
+      reason: "browser-agent",
       agent: "OpenClaw",
     },
     {
@@ -241,21 +251,5 @@ describe("extension points", () => {
     expect(claudeCode).toMatchObject({ format: "markdown", reason: "accept" });
     expect(keenable).toMatchObject({ format: "html", reason: "accept" });
     expect(markdownHeaders(claudeCode)).toEqual({ Vary: "Accept" });
-  });
-
-  it.each([
-    { name: "OAI-Operator", userAgent: OAI_OPERATOR },
-    { name: "Google-Agent", userAgent: GOOGLE_AGENT },
-    { name: "OpenClaw", userAgent: OPENCLAW_SCRIPT },
-  ])("lets a site keep browser agent $name on HTML on its WebMCP pages (sentry.io)", ({ userAgent }) => {
-    const webMcpRoutes = new Set(["/pricing/"]);
-    const decide = (path: string) =>
-      decideFormat(request({ "User-Agent": userAgent, Accept: WEBKIT_ACCEPT }), {
-        override: ({ agent }) =>
-          agent?.kind === "browser-agent" && webMcpRoutes.has(path) ? "html" : undefined,
-      });
-
-    expect(decide("/pricing/")).toMatchObject({ format: "html", reason: "override" });
-    expect(decide("/welcome/")).toMatchObject({ format: "markdown", reason: "agent" });
   });
 });

@@ -28,7 +28,7 @@ The first line that fits decides.
 
 1. **An in-app browser is never an agent.** The Claude and Cursor desktop apps and the Gemini iOS app put their name in the user agent, but a person is reading the page.
 2. **A request with `Sec-Fetch-Dest: empty` is never an agent.** Browsers send it on a page's own `fetch()`, such as the Next.js router loading the next page. Markdown would break the navigation. `Sec-Fetch-Dest: document` is not treated as a sign of a browser, because PerplexityBot sends it on every request.
-3. **A known AI agent gets Markdown, whatever its `Accept` header says.** ChatGPT-User and PerplexityBot send a browser's `Accept` header that asks for HTML. Vercel's guidance, and `@vercel/agent-readability`, give those agents HTML. We don't: following that guidance cost docs.sentry.io about 4,400 ChatGPT Markdown visits a day.
+3. **A known AI agent gets Markdown, whatever its `Accept` header says, unless it is a browser agent.** ChatGPT-User and PerplexityBot send a browser's `Accept` header that asks for HTML. Vercel's guidance, and `@vercel/agent-readability`, give those agents HTML. We don't: following that guidance cost docs.sentry.io about 4,400 ChatGPT Markdown visits a day. A browser agent (`OAI-Operator`, `Google-Agent`, `OpenClaw`) drives a real browser and reads the page as a person does, so Markdown would break the page for it. It falls to line 4.
 4. **Anyone else gets Markdown when `Accept` ranks it at or above HTML.** Markdown is `text/markdown` or `text/x-markdown`; HTML is `text/html` or `application/xhtml+xml`. A tie goes to Markdown. Wildcards such as `*/*` count for neither. `text/plain` is not Markdown, because Axios sends it by default.
 5. **A Markdown response sets `Vary: Accept, User-Agent`**, so a shared cache never gives the Markdown copy of a URL to a browser.
 
@@ -47,10 +47,10 @@ Lines 1 and 2 only stop a request from counting as an agent. A browser that asks
 | --- | --- | --- |
 | `agent` | Markdown | The user agent is a known AI agent. |
 | `accept` | either | The `Accept` header ranked one format above the other. |
+| `browser-agent` | HTML | The user agent is a known browser agent, and `Accept` did not ask for Markdown. |
 | `in-app-browser` | HTML | The user agent holds an agent token, but it is an in-app browser. |
 | `page-fetch` | HTML | The user agent holds an agent token, but the request is a page's own `fetch()`. |
 | `default` | HTML | Not an agent, and `Accept` names neither format. |
-| `override` | either | Your `override` changed the decision. |
 
 ## The lists
 
@@ -61,7 +61,7 @@ Lines 1 and 2 only stop a request from counting as an agent. A browser that asks
 | `training-crawler` | Collects pages to train models | GPTBot, ClaudeBot |
 | `search-crawler` | Builds a search index an assistant answers from | OAI-SearchBot, PerplexityBot |
 | `user-fetcher` | Downloads one page for a person waiting on the answer | ChatGPT-User, Claude-User |
-| `browser-agent` | Drives a real browser for a person and runs the page's scripts | OAI-Operator |
+| `browser-agent` | Drives a real browser for a person and reads the page as a person does. Gets HTML by default. | Google-Agent |
 
 A token matches case-insensitively anywhere in the user agent. When a user agent holds two tokens, the entry earlier in the list wins.
 
@@ -69,13 +69,21 @@ A token matches case-insensitively anywhere in the user agent. When a user agent
 
 `detectAgent(userAgent)` returns the matching agent, or `undefined`. `acceptPreference(accept)` returns `"markdown"`, `"html"` or `"none"`.
 
+### `OAI-Operator` almost never appears
+
+The list has `OAI-Operator`, but don't expect it to match. In 14 days of docs.sentry.io logs, and in sentry.io's Vercel logs for November 25, 2026, not one request had it in its user agent. Profound counted about 3,665 sentry.io visits from it that same day.
+
+ChatGPT's browser agent sends a plain Chrome user agent. It identifies itself with a `Signature-Agent: "https://chatgpt.com"` header and RFC 9421 signatures ([OpenAI's allowlisting guide](https://help.openai.com/en/articles/11845367-chatgpt-agent-allowlisting)). Profound attributes those visits by OpenAI's network, not by user agent ([crawler verification](https://docs.tryprofound.com/agent-analytics/crawler-verification)).
+
+This package does not read `Signature-Agent`. Those visitors look like Chrome and get HTML, which is what a browser agent should get. It also means `decision.agent` does not count them.
+
 ## Changing the defaults
 
 Pass options as the second argument of `decideFormat`. Each one exists because a Sentry site needs it.
 
 ### `agents` and `inAppBrowsers`: change the lists
 
-Each option replaces a default list. Spread the default to add to it, filter it to remove from it.
+Each option replaces a default list. Spread the default to add to it, filter it to remove from it, map it to change an entry's `kind`.
 
 ```ts
 import { DEFAULT_AGENTS, DEFAULT_IN_APP_BROWSERS, decideFormat } from "@sentry/agent-markdown";
@@ -100,30 +108,6 @@ Only the `Accept` header picks the format, and `Vary` is `Accept`. This is for m
 
 ```ts
 decideFormat(request, { policy: "accept-only" });
-```
-
-### `override`: decide one request yourself
-
-`override` gets the decision for each request. Return a format to force it, or `undefined` to keep the decision.
-
-By default a browser agent gets Markdown like any other agent. sentry.io's marketing pages make one exception: on a page that registers WebMCP tools, an agent that drives a real browser gets HTML, because it runs the page and can use the tools. That covers every agent of kind `browser-agent`, which today is `OAI-Operator`, `Google-Agent` and `OpenClaw`:
-
-```ts
-import { decideFormat } from "@sentry/agent-markdown";
-import { rewrite } from "@vercel/functions";
-
-// Vercel Routing Middleware
-export default function middleware(request: Request) {
-  const url = new URL(request.url);
-  const decision = decideFormat(request, {
-    override: ({ agent }) =>
-      agent?.kind === "browser-agent" && WEBMCP_ROUTES.has(url.pathname) ? "html" : undefined,
-  });
-  if (decision.format !== "markdown") {
-    return;
-  }
-  return rewrite(new URL(`${url.pathname}index.md`, url));
-}
 ```
 
 ## Examples
@@ -170,6 +154,26 @@ app.get("/", async (c, next) => {
     ...markdownHeaders(decision),
   });
 });
+```
+
+### Vercel Routing Middleware
+
+In front of Astro or any other framework on Vercel.
+
+```ts
+import { decideFormat, markdownHeaders } from "@sentry/agent-markdown";
+import { rewrite } from "@vercel/functions";
+
+export default function middleware(request: Request) {
+  const decision = decideFormat(request);
+  if (decision.format !== "markdown") {
+    return;
+  }
+
+  // This path is your site's own.
+  const url = new URL(request.url);
+  return rewrite(new URL(`${url.pathname}index.md`, url), { headers: markdownHeaders(decision) });
+}
 ```
 
 ## Where it runs

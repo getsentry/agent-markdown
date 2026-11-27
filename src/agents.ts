@@ -6,7 +6,10 @@ export type AgentKind =
   | "search-crawler"
   /** Downloads one page for a person who is waiting on the answer, such as ChatGPT-User. */
   | "user-fetcher"
-  /** Drives a real browser for a person and runs the page's scripts, such as OAI-Operator. */
+  /**
+   * Drives a real browser for a person and reads the page as a person does, such
+   * as Google-Agent. Gets HTML by default: Markdown would break the page for it.
+   */
   | "browser-agent";
 
 export interface Agent {
@@ -53,6 +56,10 @@ export const DEFAULT_AGENTS: readonly Agent[] = [
   { token: "Claude-SearchBot", provider: "Anthropic", kind: "search-crawler" },
   { token: "Perplexity-User", provider: "Perplexity", kind: "user-fetcher" },
   { token: "meta-externalfetcher", provider: "Meta", kind: "user-fetcher" },
+  // Almost never seen. ChatGPT's browser agent sends a plain Chrome user agent
+  // and identifies itself with `Signature-Agent: "https://chatgpt.com"` and RFC
+  // 9421 signatures, which this package does not read. It gets HTML either way.
+  // https://help.openai.com/en/articles/11845367-chatgpt-agent-allowlisting
   { token: "OAI-Operator", provider: "OpenAI", kind: "browser-agent" },
   { token: "MistralAI-User", provider: "Mistral", kind: "user-fetcher" },
   { token: "Google-NotebookLM", provider: "Google", kind: "user-fetcher" },
@@ -84,7 +91,7 @@ export const DEFAULT_IN_APP_BROWSERS: readonly InAppBrowser[] = [
 export interface AgentLists {
   /**
    * The agents to recognize, replacing {@link DEFAULT_AGENTS}. Spread the
-   * default to add to it, filter it to remove from it.
+   * default to add to it, filter it to remove from it, map it to change a kind.
    *
    * For docs.sentry.io, whose pattern today also matches names such as `cursor`,
    * `codex` and `copilot`, and for sentry.io, which may want a new bot it sees in
