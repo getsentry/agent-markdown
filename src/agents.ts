@@ -59,7 +59,9 @@ export const DEFAULT_AGENTS: readonly Agent[] = [
   // Almost never seen. ChatGPT's browser agent sends a plain Chrome user agent
   // and identifies itself with `Signature-Agent: "https://chatgpt.com"` and RFC
   // 9421 signatures, which this package does not read. It gets HTML either way.
+  // Profound counts its visits by OpenAI's network, not by user agent.
   // https://help.openai.com/en/articles/11845367-chatgpt-agent-allowlisting
+  // https://docs.tryprofound.com/agent-analytics/crawler-verification
   { token: "OAI-Operator", provider: "OpenAI", kind: "browser-agent" },
   { token: "MistralAI-User", provider: "Mistral", kind: "user-fetcher" },
   { token: "Google-NotebookLM", provider: "Google", kind: "user-fetcher" },

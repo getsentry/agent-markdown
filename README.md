@@ -170,9 +170,10 @@ export default function middleware(request: Request) {
     return;
   }
 
-  // This path is your site's own.
+  // This path is your site's own: here /pricing and /pricing/ both map to /pricing/index.md.
   const url = new URL(request.url);
-  return rewrite(new URL(`${url.pathname}index.md`, url), { headers: markdownHeaders(decision) });
+  const directory = url.pathname.replace(/\/?$/, "/");
+  return rewrite(new URL(`${directory}index.md`, url), { headers: markdownHeaders(decision) });
 }
 ```
 
