@@ -28,6 +28,8 @@ when that site upgrades. Rolling back a site means reverting its upgrade PR.
 ## Who can release
 
 Anyone with write access can run the Release workflow. Publishing needs the `accepted` label
-from an approver in getsentry/publish. `npm deprecate` needs an npm owner of the `@sentry`
-scope. Ask `@getsentry/devex-eng`, the code owners, first; if nobody is available, ask in
-`#discuss-dev-infra`.
+from an approver in getsentry/publish.
+
+Eli Lennox (`@elijames-sentry`) and Sergiy Dybskiy (`@sergical`) publish releases and
+deprecate bad ones. If neither is available, ask `@getsentry/devex-eng`, the code owners,
+or ask in `#discuss-dev-infra`.
