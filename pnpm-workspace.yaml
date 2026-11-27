@@ -1,0 +1,5 @@
+# Neither package needs its install script: both ship their binary as an
+# optional dependency for the platform.
+allowBuilds:
+  esbuild: false
+  workerd: false
