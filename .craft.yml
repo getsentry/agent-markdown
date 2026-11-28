@@ -1,0 +1,14 @@
+minVersion: "3.9.0"
+changelog:
+  policy: auto
+artifactProvider:
+  name: github
+  config:
+    artifacts:
+      CI:
+        - npm-package
+targets:
+  - name: npm
+    id: "@sentry/agent-markdown"
+    access: public
+  - name: github
