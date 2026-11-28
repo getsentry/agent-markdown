@@ -8,7 +8,7 @@ import {
 } from "../src/index.js";
 
 // Headers as the real clients send them. The in-app browser, Google-GeminiNotebook,
-// Google-Agent, DuckAssistBot and OpenClaw rows are from the docs.sentry.io request logs.
+// Google-Agent, DuckAssistBot, Amzn-User and OpenClaw rows are from the docs.sentry.io request logs.
 const BROWSER_ACCEPT =
   "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8,application/signed-exchange;v=b3;q=0.7";
 const CHATGPT_ACCEPT =
@@ -115,6 +115,16 @@ describe("real requests, default rule", () => {
       format: "markdown",
       reason: "agent",
       agent: "DuckAssistBot",
+    },
+    {
+      client: "Amzn-User, which asks for HTML",
+      headers: {
+        "User-Agent": "Amzn-User",
+        Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,application/pdf;q=0.9,*/*;q=0.8",
+      },
+      format: "markdown",
+      reason: "agent",
+      agent: "Amzn-User",
     },
     {
       client: "Google-Agent, a browser agent",

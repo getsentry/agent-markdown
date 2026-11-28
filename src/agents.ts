@@ -69,7 +69,7 @@ export const DEFAULT_AGENTS: readonly Agent[] = [
   { token: "Gemini-Fetch", provider: "Google", kind: "user-fetcher" },
   { token: "Google-Agent", provider: "Google", kind: "browser-agent" },
   { token: "Gemini-Deep-Research", provider: "Google", kind: "user-fetcher" },
-  { token: "Amazon-User", provider: "Amazon", kind: "user-fetcher" },
+  { token: "Amzn-User", provider: "Amazon", kind: "user-fetcher" },
   { token: "DuckAssistBot", provider: "DuckDuckGo", kind: "user-fetcher" },
   { token: "Google-CloudVertexBot", provider: "Google", kind: "user-fetcher" },
   { token: "OpenClaw", provider: "OpenClaw", kind: "browser-agent" },
