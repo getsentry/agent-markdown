@@ -52,6 +52,23 @@ Lines 1 and 2 only stop a request from counting as an agent. A browser that asks
 | `page-fetch` | HTML | The user agent holds an agent token, but the request is a page's own `fetch()`. |
 | `default` | HTML | Not an agent, and `Accept` names neither format. |
 
+### Reporting agent traffic
+
+`decision.agent` is set for every known agent, whatever format it got. It is never set for an in-app browser or a page's own `fetch()`. So it answers "should this visit be reported?" the same way on every site.
+
+```ts
+const decision = decideFormat(request);
+
+// Before you branch on the format, so an agent that gets HTML is counted too.
+if (decision.agent) {
+  reportAgentVisit(request, decision.agent); // your site's own code, for example a call to Profound
+}
+```
+
+`agent.kind` splits the count: a `user-fetcher` is a person waiting on an answer, a `training-crawler` is bulk collection.
+
+The package does not send the report. That needs a token, the client's IP address and a way to keep working after the response is sent, and each of those differs by framework and host.
+
 ## The lists
 
 [`DEFAULT_AGENTS`](src/agents.ts) holds 35 agents. Each has the `token` to look for in the user agent, its `provider`, and its `kind`:
@@ -191,7 +208,7 @@ The package is ESM, has no dependencies, and touches nothing but strings and the
 
 - Routing and rewrites
 - Generating and serving the Markdown, and `llms.txt`
-- Reporting agent traffic, for example to Profound
+- Sending agent traffic to a reporting service such as Profound. The package only says [which visits to report](#reporting-agent-traffic).
 - Framework adapters
 
 ## Contributing
