@@ -78,6 +78,7 @@ if (isPageRequest(request)) {
 | Option | Default | Set it when |
 | --- | --- | --- |
 | `host` | The request URL's host | The site sits behind a proxy. Profound files a visit under its host and drops a host it doesn't track: sentry.io's nginx forwards with `Host: marketing-sites-web.sentry.dev`, so sentry.io pages must pass `"sentry.io"`. |
+| `ip` | `X-Sentry-Connecting-IP`, then `X-Real-IP`, then `X-Forwarded-For` | The site has no proxy that overwrites `X-Sentry-Connecting-IP`: pass the address your host saw, such as `ipAddress(request)` from `@vercel/functions`. Otherwise a client can set the header and choose the IP Profound records. |
 | `status` | `200` | Your site knows the page doesn't exist: pass `404`. Middleware runs before the page is found, so it can't see the final status. |
 | `now` | The current time | Tests |
 

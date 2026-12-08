@@ -63,6 +63,15 @@ describe("profoundEntry", () => {
     });
   });
 
+  it("records the IP the site passes instead of a header the client sent", () => {
+    const request = visit("https://docs.sentry.io/product/issues/", {
+      "User-Agent": CLAUDE_CODE_WEBFETCH,
+      "X-Sentry-Connecting-IP": "8.8.8.8",
+    });
+
+    expect(profoundEntry(request, { ip: "198.51.100.4" }).ip).toBe("198.51.100.4");
+  });
+
   it("reports a direct visit with the request's own host, and a missing page as 404", () => {
     const request = visit("https://docs.sentry.io/product/missing/", { "User-Agent": CHROME, "X-Real-IP": "198.51.100.4" });
 
