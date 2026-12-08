@@ -1,8 +1,8 @@
 # @sentry/agent-markdown
 
-Decides whether a page URL should answer with HTML or Markdown, using one rule and one list of AI agent user agents that every Sentry site shares.
+Decides whether a page URL should answer with HTML or Markdown, using one rule and one list of AI agent user agents that every Sentry site shares. It also builds and sends the report of each visit to Profound, so every site reports the same fields the same way.
 
-It only makes the decision. Your site still routes the request and serves the Markdown.
+Your site still routes the request, serves the Markdown and keeps the report running after the response.
 
 ```sh
 pnpm add @sentry/agent-markdown
@@ -12,7 +12,7 @@ pnpm add @sentry/agent-markdown
 import { decideFormat, markdownHeaders } from "@sentry/agent-markdown";
 
 const decision = decideFormat(request);
-// { format: "markdown", reason: "agent", agent: { token: "ChatGPT-User", provider: "OpenAI", kind: "user-fetcher" }, vary: "Accept, User-Agent" }
+// { format: "markdown", reason: "agent", agent: { token: "ClaudeBot", provider: "Anthropic", kind: "training-crawler" }, vary: "Accept, User-Agent" }
 
 if (decision.format === "markdown") {
   // Serve your Markdown with these headers.
@@ -28,11 +28,11 @@ The first line that fits decides.
 
 1. **An in-app browser is never an agent.** The Claude and Cursor desktop apps and the Gemini iOS app put their name in the user agent, but a person is reading the page.
 2. **A request with `Sec-Fetch-Dest: empty` is never an agent.** Browsers send it on a page's own `fetch()`, such as the Next.js router loading the next page. Markdown would break the navigation. `Sec-Fetch-Dest: document` is not treated as a sign of a browser, because PerplexityBot sends it on every request.
-3. **A known AI agent gets Markdown, whatever its `Accept` header says, unless it is a browser agent.** ChatGPT-User and PerplexityBot send a browser's `Accept` header that asks for HTML. Vercel's guidance, and `@vercel/agent-readability`, give those agents HTML. We don't: following that guidance cost docs.sentry.io about 4,400 ChatGPT Markdown visits a day. A browser agent (`OAI-Operator`, `Google-Agent`, `OpenClaw`) drives a real browser and reads the page as a person does, so Markdown would break the page for it. It falls to line 4.
-4. **Anyone else gets Markdown when `Accept` ranks it at or above HTML.** Markdown is `text/markdown` or `text/x-markdown`; HTML is `text/html` or `application/xhtml+xml`. A tie goes to Markdown. Wildcards such as `*/*` count for neither. `text/plain` is not Markdown, because Axios sends it by default.
+3. **An `Accept` header that ranks one format above the other decides, for known agents too.** Markdown is `text/markdown` or `text/x-markdown`; HTML is `text/html` or `application/xhtml+xml`. A tie goes to Markdown. Wildcards such as `*/*` count for neither. `text/plain` is not Markdown, because Axios sends it by default. ChatGPT-User and PerplexityBot send a browser's `Accept` header, which ranks HTML first, so they get HTML. This is what [Vercel](https://vercel.com/docs/agent-resources/markdown-access) and [Cloudflare](https://developers.cloudflare.com/fundamentals/reference/markdown-for-agents/) do.
+4. **A known AI agent whose `Accept` names neither format gets Markdown, unless it is a browser agent.** ClaudeBot and the Claude Code CLI send `*/*` or no `Accept` at all. A browser agent (`OAI-Operator`, `Google-Agent`, `OpenClaw`) drives a real browser and reads the page as a person does, so Markdown would break the page for it.
 5. **A Markdown response sets `Vary: Accept, User-Agent`**, so a shared cache never gives the Markdown copy of a URL to a browser.
 
-Lines 1 and 2 only stop a request from counting as an agent. A browser that asks for `text/markdown` itself still gets it under line 4.
+Lines 1 and 2 only stop a request from counting as an agent. A browser that asks for `text/markdown` itself still gets it under line 3.
 
 ## The decision
 
@@ -45,29 +45,46 @@ Lines 1 and 2 only stop a request from counting as an agent. A browser that asks
 
 | `reason` | Format | Meaning |
 | --- | --- | --- |
-| `agent` | Markdown | The user agent is a known AI agent. |
+| `agent` | Markdown | The user agent is a known AI agent, and `Accept` names neither format. |
 | `accept` | either | The `Accept` header ranked one format above the other. |
-| `browser-agent` | HTML | The user agent is a known browser agent, and `Accept` did not ask for Markdown. |
+| `browser-agent` | HTML | The user agent is a known browser agent, and `Accept` names neither format. |
 | `in-app-browser` | HTML | The user agent holds an agent token, but it is an in-app browser. |
 | `page-fetch` | HTML | The user agent holds an agent token, but the request is a page's own `fetch()`. |
 | `default` | HTML | Not an agent, and `Accept` names neither format. |
 
-### Reporting agent traffic
+`decision.agent` is set for every known agent, whatever format it got. It is never set for an in-app browser or a page's own `fetch()`. Use it to log or count agent traffic; `agent.kind` splits the count: a `user-fetcher` is a person waiting on an answer, a `training-crawler` is bulk collection.
 
-`decision.agent` is set for every known agent, whatever format it got. It is never set for an in-app browser or a page's own `fetch()`. So it answers "should this visit be reported?" the same way on every site.
+## Reporting visits to Profound
+
+Report every page view, people and agents alike, and let Profound classify the visitor. Sending only the visits your agent list knows hides every bot the list misses, and Profound's referral report needs people's visits.
 
 ```ts
-const decision = decideFormat(request);
+import { isPageRequest, profoundEntry, sendToProfound } from "@sentry/agent-markdown";
 
-// Before you branch on the format, so an agent that gets HTML is counted too.
-if (decision.agent) {
-  reportAgentVisit(request, decision.agent); // your site's own code, for example a call to Profound
+if (isPageRequest(request)) {
+  waitUntil(sendToProfound([profoundEntry(request, { host: "sentry.io" })], { token }));
 }
 ```
 
-`agent.kind` splits the count: a `user-fetcher` is a person waiting on an answer, a `training-crawler` is bulk collection.
+| Function | Does |
+| --- | --- |
+| `isPageRequest(request)` | `true` for a `GET` or `HEAD` of a page, a Markdown file or `llms.txt`, including a Next.js router navigation. `false` for files loaded with a page (scripts, images, `robots.txt`, XML sitemaps) and for prefetches. |
+| `profoundEntry(request, options)` | Builds one entry with the fields Profound takes, clipped to its limits. The IP is `X-Sentry-Connecting-IP`, set by sentry.io's nginx proxy, then `X-Real-IP`, then the first `X-Forwarded-For`. |
+| `sendToProfound(entries, { token })` | Posts the entries. The promise never rejects: a failure, including an entry Profound rejects in its 200 response, is logged as one JSON line with `event: "profound_log_failed"`. |
 
-The package does not send the report. That needs a token, the client's IP address and a way to keep working after the response is sent, and each of those differs by framework and host.
+`profoundEntry` options:
+
+| Option | Default | Set it when |
+| --- | --- | --- |
+| `host` | The request URL's host | The site sits behind a proxy. Profound files a visit under its host and drops a host it doesn't track: sentry.io's nginx forwards with `Host: marketing-sites-web.sentry.dev`, so sentry.io pages must pass `"sentry.io"`. |
+| `status` | `200` | Your site knows the page doesn't exist: pass `404`. Middleware runs before the page is found, so it can't see the final status. |
+| `now` | The current time | Tests |
+
+Your site keeps three things:
+
+- **The token.** Read `PROFOUND_LOG_TOKEN` and send only in production, so previews don't count as visits.
+- **Keeping the report running after the response.** Pass the promise to `waitUntil` from `@vercel/functions`, `event.waitUntil` or `after()` in Next.js, or `ctx.waitUntil` in a Worker.
+- **One source per site.** A Vercel log drain to Profound counts the same visits again. Turn the drain off when the site reports for itself.
 
 ## The lists
 
@@ -119,9 +136,9 @@ docs.sentry.io matches broad names today, such as `cursor`, `codex` and `copilot
 
 ### `policy: "accept-only"`: ignore the user agent
 
-Only the `Accept` header picks the format, and `Vary` is `Accept`. This is for mcp.sentry.dev and cli.sentry.dev, which serve Markdown only to clients that ask for it. ChatGPT-User and PerplexityBot get HTML under this policy.
+Only the `Accept` header picks the format, and `Vary` is `Accept`. This is for mcp.sentry.dev and cli.sentry.dev, which serve Markdown only to clients that ask for it. Known agents whose `Accept` names neither format, such as ClaudeBot, get HTML under this policy.
 
-`Accept` is read as in line 4 of the rule, so a client that lists `text/markdown` below `text/html` gets HTML.
+`Accept` is read as in line 3 of the rule, so a client that lists `text/markdown` below `text/html` gets HTML.
 
 ```ts
 decideFormat(request, { policy: "accept-only" });
@@ -178,10 +195,15 @@ app.get("/", async (c, next) => {
 In front of Astro or any other framework on Vercel.
 
 ```ts
-import { decideFormat, markdownHeaders } from "@sentry/agent-markdown";
-import { rewrite } from "@vercel/functions";
+import { decideFormat, isPageRequest, markdownHeaders, profoundEntry, sendToProfound } from "@sentry/agent-markdown";
+import { rewrite, waitUntil } from "@vercel/functions";
 
 export default function middleware(request: Request) {
+  const token = process.env.PROFOUND_LOG_TOKEN;
+  if (token && process.env.VERCEL_ENV === "production" && isPageRequest(request)) {
+    waitUntil(sendToProfound([profoundEntry(request, { host: "sentry.io" })], { token }));
+  }
+
   const decision = decideFormat(request);
   if (decision.format !== "markdown") {
     return;
@@ -208,7 +230,7 @@ The package is ESM, has no dependencies, and touches nothing but strings and the
 
 - Routing and rewrites
 - Generating and serving the Markdown, and `llms.txt`
-- Sending agent traffic to a reporting service such as Profound. The package only says [which visits to report](#reporting-agent-traffic).
+- The Profound token, `waitUntil`, and whether a page exists. See [Reporting visits to Profound](#reporting-visits-to-profound).
 - Framework adapters
 
 ## Contributing

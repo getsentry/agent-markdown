@@ -12,3 +12,5 @@ export type {
   RequestLike,
   RequestSignals,
 } from "./decide.js";
+export { PROFOUND_LOGS_URL, clientIp, isPageRequest, profoundEntry, sendToProfound } from "./report.js";
+export type { EntryOptions, ProfoundEntry, SendOptions, VisitRequest } from "./report.js";
