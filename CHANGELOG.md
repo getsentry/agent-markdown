@@ -1,4 +1,14 @@
 # Changelog
+## 0.2.0
+
+### New Features ✨
+
+- Let Accept decide for agents and add Profound reporting by @sergical in [#2](https://github.com/getsentry/agent-markdown/pull/2)
+
+### Internal Changes 🔧
+
+- Replace AGENTS.md with checks by @sergical in [#3](https://github.com/getsentry/agent-markdown/pull/3)
+
 ## 0.1.0
 
 ### New Features ✨
