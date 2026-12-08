@@ -58,7 +58,7 @@ export function isPageRequest(request: VisitRequest): boolean {
  * `X-Sentry-Connecting-IP` to it; Vercel's own `X-Real-IP` is then the proxy's
  * address, so it is only the fallback for sites without the proxy.
  */
-export function clientIp(headers: HeadersLike): string {
+function clientIp(headers: HeadersLike): string {
   return (
     headers.get("x-sentry-connecting-ip") ??
     headers.get("x-real-ip") ??

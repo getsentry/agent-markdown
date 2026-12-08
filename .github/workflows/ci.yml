@@ -29,6 +29,7 @@ jobs:
       - run: pnpm lint
       - run: pnpm typecheck
       - run: pnpm test
+      - run: node scripts/check-repo.mjs
 
   build:
     name: Build & Pack
@@ -90,3 +91,11 @@ jobs:
           PR_TITLE="$(gh pr view "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --json title --jq .title)"
           export PR_TITLE
           node scripts/check-commit-messages.mjs "$BASE_SHA..$HEAD_SHA"
+
+      - name: Check the changelog and new agents
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if [[ "$GITHUB_HEAD_REF" != release/* ]]; then
+            node scripts/check-repo.mjs "$BASE_SHA"
+          fi
