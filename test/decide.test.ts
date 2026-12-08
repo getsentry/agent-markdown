@@ -58,8 +58,8 @@ describe("real requests, default rule", () => {
     {
       client: "ChatGPT-User, which asks for HTML",
       headers: { "User-Agent": CHATGPT_USER, Accept: CHATGPT_ACCEPT },
-      format: "markdown",
-      reason: "agent",
+      format: "html",
+      reason: "accept",
       agent: "ChatGPT-User",
     },
     {
@@ -70,15 +70,15 @@ describe("real requests, default rule", () => {
         "Sec-Fetch-Dest": "document",
         "Sec-Fetch-Mode": "navigate",
       },
-      format: "markdown",
-      reason: "agent",
+      format: "html",
+      reason: "accept",
       agent: "PerplexityBot",
     },
     {
       client: "Claude Code WebFetch",
       headers: { "User-Agent": CLAUDE_CODE_WEBFETCH, Accept: "text/markdown, text/html, */*" },
       format: "markdown",
-      reason: "agent",
+      reason: "accept",
       agent: "Claude-User",
     },
     {
@@ -122,15 +122,15 @@ describe("real requests, default rule", () => {
         "User-Agent": "Amzn-User",
         Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,application/pdf;q=0.9,*/*;q=0.8",
       },
-      format: "markdown",
-      reason: "agent",
+      format: "html",
+      reason: "accept",
       agent: "Amzn-User",
     },
     {
       client: "Google-Agent, a browser agent",
       headers: { "User-Agent": GOOGLE_AGENT, Accept: WEBKIT_ACCEPT },
       format: "html",
-      reason: "browser-agent",
+      reason: "accept",
       agent: "Google-Agent",
     },
     {
@@ -223,7 +223,10 @@ describe("extension points", () => {
       { agents: docsAgents },
     );
 
-    expect(pageLoad).toMatchObject({ format: "html", reason: "in-app-browser", agent: undefined });
+    const routerFetch = decideFormat(request({ "User-Agent": userAgent, Accept: "*/*" }), { agents: docsAgents });
+
+    expect(pageLoad).toMatchObject({ format: "html", agent: undefined });
+    expect(routerFetch).toMatchObject({ format: "html", reason: "in-app-browser", agent: undefined });
   });
 
   it("keeps a page's own fetch on page data in an app missing from the in-app browser list", () => {
@@ -236,7 +239,7 @@ describe("extension points", () => {
   });
 
   it("serves Markdown to a bot a site adds to the list", () => {
-    const decision = decideFormat(request({ "User-Agent": KEENABLE_BOT, Accept: KEENABLE_ACCEPT }), {
+    const decision = decideFormat(request({ "User-Agent": KEENABLE_BOT, Accept: "*/*" }), {
       agents: [...DEFAULT_AGENTS, { token: "KeenableBot", provider: "Keenable", kind: "search-crawler" }],
     });
 

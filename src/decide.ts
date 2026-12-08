@@ -5,11 +5,11 @@ export type Format = "markdown" | "html";
 
 /** Why a request got its format. Log it next to the format. */
 export type Reason =
-  /** Markdown: the user agent is a known AI agent. */
+  /** Markdown: the user agent is a known AI agent, and `Accept` names neither format. */
   | "agent"
   /** Either format: the `Accept` header ranked one above the other. */
   | "accept"
-  /** HTML: the user agent is a known browser agent, which reads the page like a person. */
+  /** HTML: the user agent is a known browser agent, which reads the page like a person, and `Accept` names neither format. */
   | "browser-agent"
   /** HTML: the user agent holds an agent token, but it is an in-app browser. */
   | "in-app-browser"
@@ -51,14 +51,14 @@ export interface Options extends AgentLists {
   /**
    * Which signal picks the format.
    *
-   * - `agent-wins` (default): a known agent that is not a browser agent gets
-   *   Markdown whatever its `Accept` says, and anyone else gets what `Accept`
-   *   prefers.
+   * - `accept-first` (default): an `Accept` header that ranks one format above
+   *   the other decides, for agents too. A known agent that is not a browser
+   *   agent gets Markdown when its `Accept` names neither format.
    * - `accept-only`: only `Accept` picks the format, and the user agent is
    *   ignored. For mcp.sentry.dev and cli.sentry.dev, which serve Markdown only
    *   to clients that ask for `text/markdown`.
    */
-  readonly policy?: "agent-wins" | "accept-only";
+  readonly policy?: "accept-first" | "accept-only";
 }
 
 function readSignals(request: RequestLike | HeadersLike | RequestSignals): RequestSignals {
@@ -95,11 +95,11 @@ function negotiate(signals: RequestSignals, options: Options): Decision {
   }
 
   const vary = "Accept, User-Agent";
+  if (preference !== "none") {
+    return { format: preference, reason: "accept", agent, vary };
+  }
   if (agent && agent.kind !== "browser-agent") {
     return { format: "markdown", reason: "agent", agent, vary };
-  }
-  if (preference === "markdown") {
-    return { format: "markdown", reason: "accept", agent, vary };
   }
   if (agent) {
     return { format: "html", reason: "browser-agent", agent, vary };
@@ -107,7 +107,7 @@ function negotiate(signals: RequestSignals, options: Options): Decision {
   if (token) {
     return { format: "html", reason: inAppBrowser ? "in-app-browser" : "page-fetch", agent, vary };
   }
-  return { format: "html", reason: preference === "html" ? "accept" : "default", agent, vary };
+  return { format: "html", reason: "default", agent, vary };
 }
 
 /**
@@ -115,10 +115,10 @@ function negotiate(signals: RequestSignals, options: Options): Decision {
  *
  * 1. An in-app browser (Claude desktop, Cursor, Gemini for iOS) is never an agent.
  * 2. A request with `Sec-Fetch-Dest: empty` is never an agent.
- * 3. A known AI agent gets Markdown, whatever its `Accept` header says, unless
+ * 3. An `Accept` header that ranks one format above the other decides, for
+ *    known agents too. A tie goes to Markdown.
+ * 4. A known AI agent whose `Accept` names neither format gets Markdown, unless
  *    it is a browser agent.
- * 4. Anyone else, browser agents included, gets Markdown when `Accept` ranks it
- *    at or above HTML.
  *
  * Takes a `Request`, a `Headers`, or the three header values.
  */
