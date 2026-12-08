@@ -22,8 +22,12 @@ const MAX_QUERY_VALUE = 1000;
 // A last path segment with a dot is a file (an image, a script, robots.txt, an
 // XML sitemap), not a page. Markdown pages and llms.txt are how agents read a
 // site, so they count.
-const FILE_PATH = /\/[^/]*\.[^/]*$/;
-const READABLE_FILE = /\.md$|\/llms(?:-full)?\.txt$/;
+const READABLE_FILES = new Set(["llms.txt", "llms-full.txt"]);
+
+function isFile(pathname: string): boolean {
+  const lastSegment = pathname.slice(pathname.lastIndexOf("/") + 1);
+  return lastSegment.includes(".") && !lastSegment.endsWith(".md") && !READABLE_FILES.has(lastSegment);
+}
 
 const PREFETCH_HEADERS = ["next-router-prefetch", "next-router-segment-prefetch", "x-middleware-prefetch"];
 
@@ -39,7 +43,7 @@ export function isPageRequest(request: VisitRequest): boolean {
     return false;
   }
   const { pathname } = parseUrl(request.url);
-  if (FILE_PATH.test(pathname) && !READABLE_FILE.test(pathname)) {
+  if (isFile(pathname)) {
     return false;
   }
   const purpose = request.headers.get("sec-purpose") ?? request.headers.get("purpose") ?? "";

@@ -23,20 +23,24 @@ try {
 
   writeFileSync(
     join(project, "check.mjs"),
-    `import { DEFAULT_AGENTS, decideFormat, markdownHeaders } from "@sentry/agent-markdown";
+    `import { DEFAULT_AGENTS, decideFormat, markdownHeaders, profoundEntry } from "@sentry/agent-markdown";
 
 const decision = decideFormat(
   new Request("https://docs.sentry.io/", {
     headers: {
-      "User-Agent": "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko); compatible; ChatGPT-User/1.0; +https://openai.com/bot",
-      Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+      "User-Agent": "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; ClaudeBot/1.0; +claudebot@anthropic.com)",
+      Accept: "*/*",
     },
   }),
 );
 if (decision.format !== "markdown" || markdownHeaders(decision).Vary !== "Accept, User-Agent") {
   throw new Error(\`unexpected decision: \${JSON.stringify(decision)}\`);
 }
-console.log(\`verify-pack: \${DEFAULT_AGENTS.length} agents, ChatGPT-User gets \${decision.format} (\${decision.reason})\`);
+const entry = profoundEntry(new Request("https://marketing-sites-web.sentry.dev/pricing/"), { host: "sentry.io" });
+if (entry.host !== "sentry.io" || entry.path !== "/pricing/") {
+  throw new Error(\`unexpected entry: \${JSON.stringify(entry)}\`);
+}
+console.log(\`verify-pack: \${DEFAULT_AGENTS.length} agents, ClaudeBot gets \${decision.format} (\${decision.reason})\`);
 `,
   );
   execFileSync(process.execPath, ["check.mjs"], { cwd: project, stdio: "inherit" });
