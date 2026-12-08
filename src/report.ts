@@ -93,6 +93,15 @@ export interface EntryOptions {
    * pass 404 when your site knows the page doesn't exist. Defaults to 200.
    */
   readonly status?: number;
+  /**
+   * The visitor's IP. Defaults to `X-Sentry-Connecting-IP`, then `X-Real-IP`,
+   * then the first `X-Forwarded-For`. sentry.io's nginx overwrites
+   * `X-Sentry-Connecting-IP`, so it can be trusted there. A site with no proxy
+   * in front (docs.sentry.io, blog.sentry.io) must pass the address its host
+   * saw, such as `ipAddress(request)` from `@vercel/functions`, or a client
+   * could set the header and choose the IP Profound records.
+   */
+  readonly ip?: string;
   /** The time of the visit. Defaults to now. */
   readonly now?: Date;
 }
@@ -149,7 +158,7 @@ export function profoundEntry(request: VisitRequest, options: EntryOptions = {})
     host: clip(options.host ?? url.hostname, MAX_HOST),
     path: clip(url.pathname, MAX_PATH),
     status_code: options.status ?? 200,
-    ip: clip(clientIp(request.headers), MAX_IP),
+    ip: clip(options.ip ?? clientIp(request.headers), MAX_IP),
     user_agent: clip(request.headers.get("user-agent") ?? "", MAX_USER_AGENT),
     ...(query && { query_params: query }),
     ...(referer && { referer: clip(referer, MAX_REFERER) }),
