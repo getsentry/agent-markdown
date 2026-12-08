@@ -24,7 +24,8 @@
     "lint": "oxlint . --deny-warnings",
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.test.json",
     "verify-pack": "pnpm build && pnpm pack && node scripts/verify-pack.mjs && rm -f sentry-agent-markdown-*.tgz",
-    "check": "pnpm lint && pnpm typecheck && pnpm test && node scripts/check-repo.mjs"
+    "check": "pnpm lint && pnpm typecheck && pnpm test && node scripts/check-repo.mjs",
+    "prepare": "git config core.hooksPath .githooks || true"
   },
   "repository": {
     "type": "git",
