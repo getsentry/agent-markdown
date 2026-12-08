@@ -1,4 +1,10 @@
 # Changelog
+## 0.2.1
+
+### Bug Fixes 🐛
+
+- (report) Let sites without a proxy pass the visitor IP by @sergical in [#4](https://github.com/getsentry/agent-markdown/pull/4)
+
 ## 0.2.0
 
 ### New Features ✨
