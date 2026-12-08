@@ -3,11 +3,13 @@
 // https://develop.sentry.dev/sdk/getting-started/standards/code-submission/#commit-message-format
 //
 //   node scripts/check-commit-messages.mjs <base>..<head>
+//   node scripts/check-commit-messages.mjs --message-file <file>
 //
 // With PR_TITLE set, the pull request title is checked too. Pull requests are
 // squash-merged, so the title becomes the commit on main and its changelog line.
 
 import { execFileSync } from "node:child_process";
+import { readFileSync } from "node:fs";
 
 const TYPES = [
   "feat",
@@ -50,16 +52,20 @@ function problemWith(header) {
   }
 }
 
-const range = process.argv[2];
-if (!range) {
-  console.error("Usage: check-commit-messages.mjs <base>..<head>");
+const [arg, messageFile] = process.argv.slice(2);
+if (!arg || (arg === "--message-file" && !messageFile)) {
+  console.error("Usage: check-commit-messages.mjs <base>..<head> | --message-file <file>");
   process.exit(2);
 }
 
-const headers = execFileSync("git", ["log", "--format=%s", range], { encoding: "utf8" })
-  .split("\n")
-  .filter(Boolean)
-  .map((header) => ({ label: "Commit", header }));
+// The commit-msg hook (.githooks/commit-msg) passes the message being written.
+const headers =
+  arg === "--message-file"
+    ? [{ label: "Commit", header: readFileSync(messageFile, "utf8").split("\n")[0].trim() }]
+    : execFileSync("git", ["log", "--format=%s", arg], { encoding: "utf8" })
+        .split("\n")
+        .filter(Boolean)
+        .map((header) => ({ label: "Commit", header }));
 if (process.env.PR_TITLE) {
   headers.push({ label: "Pull request title", header: process.env.PR_TITLE });
 }
