@@ -24,13 +24,18 @@ const MAX_QUERY_VALUE = 1000;
 // site, so they count.
 const READABLE_FILES = new Set(["llms.txt", "llms-full.txt"]);
 
-// A file extension starts with a letter. docs.sentry.io's versioned pages end
-// in a version number (`manual-setup__v10.7.0`) and are pages.
-const FILE_EXTENSION = /\.[a-z][a-z\d]*$/i;
+// docs.sentry.io's versioned pages end in a version, such as `npm__v9.x` or
+// `manual-setup__v10.7.0`. They are pages, not files.
+const VERSIONED_PAGE = /__v\d+(?:\.(?:\d+|x))*$/;
 
 function isFile(pathname: string): boolean {
   const lastSegment = pathname.slice(pathname.lastIndexOf("/") + 1);
-  return FILE_EXTENSION.test(lastSegment) && !lastSegment.endsWith(".md") && !READABLE_FILES.has(lastSegment);
+  return (
+    lastSegment.includes(".") &&
+    !VERSIONED_PAGE.test(lastSegment) &&
+    !lastSegment.endsWith(".md") &&
+    !READABLE_FILES.has(lastSegment)
+  );
 }
 
 const PREFETCH_HEADERS = ["next-router-prefetch", "next-router-segment-prefetch", "x-middleware-prefetch"];
