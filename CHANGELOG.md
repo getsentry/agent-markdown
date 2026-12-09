@@ -1,4 +1,10 @@
 # Changelog
+## 0.2.3
+
+### Bug Fixes 🐛
+
+- (report) Count versioned docs pages that end in .x by @sergical in [#6](https://github.com/getsentry/agent-markdown/pull/6)
+
 ## 0.2.2
 
 ### Bug Fixes 🐛
