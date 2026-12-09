@@ -15,11 +15,11 @@ describe("isPageRequest", () => {
     { what: "a HEAD for a page", request: visit("https://sentry.io/pricing/", {}, "HEAD"), page: true },
     { what: "a Markdown page", request: visit("https://sentry.io/pricing/index.md"), page: true },
     { what: "llms.txt", request: visit("https://docs.sentry.io/llms.txt"), page: true },
-    {
-      what: "a versioned docs page",
-      request: visit("https://docs.sentry.io/platforms/javascript/guides/sveltekit/manual-setup__v10.7.0/"),
-      page: true,
-    },
+    ...[
+      "/platforms/javascript/guides/aws-lambda/install/npm__v9.x",
+      "/platforms/javascript/guides/sveltekit/manual-setup__v10.7.0",
+      "/platforms/python/configuration/draining__v1.x",
+    ].map((path) => ({ what: `the versioned docs page ${path}`, request: visit(`https://docs.sentry.io${path}`), page: true })),
     {
       what: "a Next.js router prefetch, whose router headers Next.js deletes before middleware",
       request: visit("https://docs.sentry.io/product/issues/", { "Sec-Fetch-Dest": "empty", "Sec-Fetch-Mode": "cors" }),
