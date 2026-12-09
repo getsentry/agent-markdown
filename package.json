@@ -1,6 +1,6 @@
 {
   "name": "@sentry/agent-markdown",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "description": "Decide whether to serve HTML or Markdown to a request, with one shared list of AI agent user agents.",
   "type": "module",
   "sideEffects": false,

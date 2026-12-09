@@ -1,4 +1,10 @@
 # Changelog
+## 0.2.2
+
+### Bug Fixes 🐛
+
+- (report) Skip a page's own fetches and keep versioned pages by @sergical in [#5](https://github.com/getsentry/agent-markdown/pull/5)
+
 ## 0.2.1
 
 ### Bug Fixes 🐛
