@@ -24,19 +24,21 @@ const MAX_QUERY_VALUE = 1000;
 // site, so they count.
 const READABLE_FILES = new Set(["llms.txt", "llms-full.txt"]);
 
+// A file extension starts with a letter. docs.sentry.io's versioned pages end
+// in a version number (`manual-setup__v10.7.0`) and are pages.
+const FILE_EXTENSION = /\.[a-z][a-z\d]*$/i;
+
 function isFile(pathname: string): boolean {
   const lastSegment = pathname.slice(pathname.lastIndexOf("/") + 1);
-  return lastSegment.includes(".") && !lastSegment.endsWith(".md") && !READABLE_FILES.has(lastSegment);
+  return FILE_EXTENSION.test(lastSegment) && !lastSegment.endsWith(".md") && !READABLE_FILES.has(lastSegment);
 }
 
 const PREFETCH_HEADERS = ["next-router-prefetch", "next-router-segment-prefetch", "x-middleware-prefetch"];
 
 /**
  * Whether a request is a page view worth reporting: a `GET` or `HEAD` for a
- * page, a Markdown file or `llms.txt`. Files loaded along with a page and
- * prefetches are not page views.
- *
- * A Next.js router navigation is reported: a person moved to another page.
+ * page, a Markdown file or `llms.txt`. Files loaded along with a page,
+ * prefetches and a page's own `fetch()` are not page views.
  */
 export function isPageRequest(request: VisitRequest): boolean {
   if (request.method !== "GET" && request.method !== "HEAD") {
@@ -44,6 +46,13 @@ export function isPageRequest(request: VisitRequest): boolean {
   }
   const { pathname } = parseUrl(request.url);
   if (isFile(pathname)) {
+    return false;
+  }
+  // A page's own fetch(): a framework router prefetching a link or loading the
+  // next page. Next.js deletes its router headers before middleware runs, so a
+  // prefetch and a navigation look the same here, and a page that shows ten
+  // links would count as ten visits. People's page views are Plausible's job.
+  if (request.headers.get("sec-fetch-dest") === "empty") {
     return false;
   }
   const purpose = request.headers.get("sec-purpose") ?? request.headers.get("purpose") ?? "";
