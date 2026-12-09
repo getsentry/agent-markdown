@@ -68,7 +68,7 @@ if (isPageRequest(request)) {
 
 | Function | Does |
 | --- | --- |
-| `isPageRequest(request)` | `true` for a `GET` or `HEAD` of a page, a Markdown file or `llms.txt`, including a Next.js router navigation. `false` for files loaded with a page (scripts, images, `robots.txt`, XML sitemaps) and for prefetches. |
+| `isPageRequest(request)` | `true` for a `GET` or `HEAD` of a page, a Markdown file or `llms.txt`. `false` for files loaded with a page (scripts, images, `robots.txt`, XML sitemaps), for prefetches, and for a page's own `fetch()` (`Sec-Fetch-Dest: empty`). Next.js deletes its router headers before middleware runs, so a router prefetch and a router navigation look the same; neither is reported. Count people's in-site navigation with Plausible. |
 | `profoundEntry(request, options)` | Builds one entry with the fields Profound takes, clipped to its limits. The IP is `X-Sentry-Connecting-IP`, set by sentry.io's nginx proxy, then `X-Real-IP`, then the first `X-Forwarded-For`. |
 | `PROFOUND_LOGS_URL` | The endpoint `sendToProfound` posts to, for tests that stub `fetch`. |
 | `sendToProfound(entries, { token })` | Posts the entries. The promise never rejects: a failure, including an entry Profound rejects in its 200 response, is logged as one JSON line with `event: "profound_log_failed"`. |

@@ -16,9 +16,14 @@ describe("isPageRequest", () => {
     { what: "a Markdown page", request: visit("https://sentry.io/pricing/index.md"), page: true },
     { what: "llms.txt", request: visit("https://docs.sentry.io/llms.txt"), page: true },
     {
-      what: "a Next.js router navigation",
-      request: visit("https://docs.sentry.io/product/issues/", { "Sec-Fetch-Dest": "empty" }),
+      what: "a versioned docs page",
+      request: visit("https://docs.sentry.io/platforms/javascript/guides/sveltekit/manual-setup__v10.7.0/"),
       page: true,
+    },
+    {
+      what: "a Next.js router prefetch, whose router headers Next.js deletes before middleware",
+      request: visit("https://docs.sentry.io/product/issues/", { "Sec-Fetch-Dest": "empty", "Sec-Fetch-Mode": "cors" }),
+      page: false,
     },
     { what: "a form post", request: visit("https://sentry.io/signup/", {}, "POST"), page: false },
     { what: "a script", request: visit("https://sentry.io/_astro/Footer.Sfe2aZmD.js"), page: false },
